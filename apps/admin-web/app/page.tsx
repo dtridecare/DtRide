@@ -84,7 +84,7 @@ export default async function Home() {
                       <span>{d.online ? 'Online' : 'Offline'}</span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 text-sm text-slate-500">{d.vehicle_category}</td>
+                  <div className="flex items-center gap-2 text-sm text-slate-500">{d.vehicle_category}</div>
                 </div>
               ))}
             </div>
