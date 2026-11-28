@@ -57,6 +57,74 @@ export default function UsersPage() {
     return matchSearch && matchFilter;
   });
 
+  const driverRows = filteredDrivers.map((d) => {
+    const prof = d.profiles?.[0] || {};
+    const isBlocked = d.blocked_until && new Date(d.blocked_until) > new Date();
+    return (
+      <tr key={d.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
+        <td className="px-4 py-3 flex items-center gap-3">
+          <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-600">
+            {prof.full_name?.[0] || '?'}
+          </div>
+          <div className="flex-1">
+            <div className="text-sm font-medium text-slate-900">{prof.full_name ?? 'Unknown'}</div>
+          </div>
+        </td>
+        <td className="px-4 py-3 text-sm">{prof.phone ?? '—'}</td>
+        <td className="td px-4 py-3">{d.vehicle_category}</td>
+        <td className="td px-4 py-3">
+          <span className={`badge ${d.kyc_status === 'approved' ? 'bg-emerald-100 text-emerald-700' : d.kyc_status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>
+            {d.kyc_status}
+          </span>
+        </td>
+        <td className="td px-4 py-3">
+          {d.online ? (
+            <span className="flex items-center gap-1">
+              <span className="inline-block h-2 w-2 rounded-full bg-emerald-500"></span>
+              <span className="text-xs font-medium text-emerald-600">Online</span>
+            </span>
+          ) : (
+            <span className="text-slate-400 text-sm">Offline</span>
+          )}
+        </td>
+        <td className="td px-4 py-3">{d.strikes}</td>
+        <td className="td px-4 py-3">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => toggleDriver(d.id, !d.online)}
+              className="px-2 py-1 text-xs rounded border border-slate-200 hover:bg-slate-100 text-sm"
+              disabled={d.blocked_until ? true : false}
+            >
+              {d.online ? 'Offline' : 'Online'}
+            </button>
+            <button
+              onClick={() => blockDriver(d.id, !isBlocked)}
+              className="px-2 py-1 text-xs rounded border border-slate-200 hover:bg-red-50 hover:text-red-600 text-sm"
+            >
+              {isBlocked ? 'Unblock' : 'Block'}
+            </button>
+            <button
+              onClick={() => deleteDriver(d.id)}
+              className="px-2 py-1 text-xs rounded border border-slate-200 hover:bg-red-50 hover:text-red-600 text-sm">
+              Delete
+            </button>
+          </div>
+        </td>
+      </tr>
+    );
+  });
+
+  const filterButtons = ['all', 'approved', 'pending', 'rejected', 'online'] as const;
+  const filterButtonsJsx = filterButtons.map((f) => (
+    <button
+      key={f[0]}
+      onClick={() => setFilter(f[0] as any)}
+      className={`px-3 py-2 text-sm font-medium rounded-lg transition-colors ${filter === f[0] ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+    >
+      {f[1]}
+    </button>
+  ));
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
@@ -76,15 +144,7 @@ export default function UsersPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
-        {(['all', 'approved', 'pending', 'rejected', 'online'] as const).map((f) => (
-          <button
-            key={f[0]}
-            onClick={() => setFilter(f[0] as any)}
-            className={`px-3 py-2 text-sm font-medium rounded-lg transition-colors ${filter === f[0] ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
-          >
-            {f[1]}
-          </button>
-        ))}
+        {filterButtonsJsx}
       </div>
 
       <div className="card p-0">
@@ -102,64 +162,9 @@ export default function UsersPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredDrivers.map((d) => {
-                const prof = d.profiles?.[0] || {};
-                const isBlocked = d.blocked_until && new Date(d.blocked_until) > new Date();
-                return (
-                  <tr key={d.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
-                    <td className="px-4 py-3 flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-600">
-                        {prof.full_name?.[0] || '?'}
-                      </div>
-                      <div className="flex-1">
-                        <div className="text-sm font-medium text-slate-900">{prof.full_name ?? 'Unknown'}</div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-sm">{prof.phone ?? '—'}</td>
-                    <td className="td px-4 py-3">{d.vehicle_category}</td>
-                    <td className="td px-4 py-3">
-                      <span className={`badge ${d.kyc_status === 'approved' ? 'bg-emerald-100 text-emerald-700' : d.kyc_status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>
-                        {d.kyc_status}
-                      </span>
-                    </td>
-                    <td className="td px-4 py-3">
-                      {d.online ? (
-                        <span className="flex items-center gap-1">
-                          <span className="inline-block h-2 w-2 rounded-full bg-emerald-500"></span>
-                          <span className="text-xs font-medium text-emerald-600">Online</span>
-                        </span>
-                      ) : (
-                        <span className="text-slate-400 text-sm">Offline</span>
-                      )}
-                    </td>
-                    <td className="td px-4 py-3">{d.strikes}</td>
-                    <td className="td px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => toggleDriver(d.id, !d.online)}
-                          className="px-2 py-1 text-xs rounded border border-slate-200 hover:bg-slate-100 text-sm"
-                          disabled={d.blocked_until ? true : false}
-                        >
-                          {d.online ? 'Offline' : 'Online'}
-                        </button>
-                        <button
-                          onClick={() => blockDriver(d.id, !isBlocked)}
-                          className="px-2 py-1 text-xs rounded border border-slate-200 hover:bg-red-50 hover:text-red-600 text-sm"
-                        >
-                          {isBlocked ? 'Unblock' : 'Block'}
-                        </button>
-                        <button
-                          onClick={() => deleteDriver(d.id)}
-                          className="px-2 py-1 text-xs rounded border border-slate-200 hover:bg-red-50 hover:text-red-600 text-sm">
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+              {driverRows}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

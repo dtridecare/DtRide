@@ -22,6 +22,28 @@ export default async function Home() {
     ]);
   const values: Record<string, number | null> = { kyc: pendingKyc, online, subs: activeSubs, rides: recent?.length ?? 0 };
 
+  const driverRows = drivers.map((d: any) => {
+    const prof = d.profiles?.[0];
+    return (
+      <div key={d.id} className="flex items-center gap-3 py-2 px-2 rounded-lg hover:bg-slate-50 transition-colors">
+        <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-600">
+          {prof?.full_name?.[0] || '?'}
+        </div>
+        <div className="flex-1">
+          <div className="flex justify-between">
+            <span className="text-sm font-medium text-slate-900">{prof.full_name ?? 'Unknown'}</span>
+            <span className={`text-xs font-medium ${d.kyc_status === 'approved' ? 'text-emerald-600' : d.kyc_status === 'rejected' ? 'text-red-600' : 'text-amber-600'}`}>{d.kyc_status}</span>
+          </div>
+          <div className="flex items-center gap-2 text-sm text-slate-500">
+            <span className={`inline-block h-1 w-1 rounded-full ${d.online ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>
+            <span>{d.online ? 'Online' : 'Offline'}</span>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 text-sm text-slate-500">{d.vehicle_category}</div>
+      </div>
+    );
+  });
+
   return (
     <AdminGate>
       <div className="space-y-6">
@@ -67,27 +89,7 @@ export default async function Home() {
             <h3 className="text-lg font-bold text-slate-900">Latest Drivers</h3>
           </div>
           <div className="space-y-2">
-            {drivers.map((d: any) => {
-              const prof = d.profiles?.[0];
-              return (
-                <div key={d.id} className="flex items-center gap-3 py-2 px-2 rounded-lg hover:bg-slate-50 transition-colors">
-                  <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-600">
-                    {prof?.full_name?.[0] || '?'}
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex justify-between">
-                      <span className="text-sm font-medium text-slate-900">{prof.full_name ?? 'Unknown'}</span>
-                      <span className={`text-xs font-medium ${d.kyc_status === 'approved' ? 'text-emerald-600' : d.kyc_status === 'rejected' ? 'text-red-600' : 'text-amber-600'}`}>{d.kyc_status}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-slate-500">
-                      <span className={`inline-block h-1 w-1 rounded-full ${d.online ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>
-                      <span>{d.online ? 'Online' : 'Offline'}</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-slate-500">{d.vehicle_category}</div>
-                </div>
-              ))}
-            </div>
+            {driverRows}
           </div>
         </div>
       </div>
