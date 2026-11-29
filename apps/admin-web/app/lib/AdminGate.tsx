@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { supabaseAdmin } from './supabase';
 
 export default function AdminGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
 
@@ -14,21 +15,25 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
       try {
         const { data: { user }, error } = await supabaseAdmin.auth.getUser();
         if (error || !user) {
-          router.replace('/login');
+          if (pathname !== '/login') {
+            router.replace('/login');
+          }
           return;
         }
         const { data: profile } = await supabaseAdmin.from('profiles').select('is_admin').eq('id', user.id).single();
         setIsAdmin(profile?.is_admin ?? false);
       } catch (_) {
-        router.replace('/login');
+        if (pathname !== '/login') {
+          router.replace('/login');
+        }
       } finally {
         setLoading(false);
       }
     };
     checkAdmin();
-  }, [router]);
+  }, [router, pathname]);
 
   if (loading) return <div className="h-screen flex items-center justify-center">Loading…</div>;
-  if (!isAdmin) return <div className="p-4 text-center">Admin access required</div>;
+  if (!isAdmin && pathname !== '/login') return <div className="p-4 text-center">Admin access required</div>;
   return <>{children}</>;
 }
