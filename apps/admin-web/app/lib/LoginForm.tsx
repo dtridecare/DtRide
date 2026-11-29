@@ -22,7 +22,7 @@ export default function LoginForm() {
         password,
       });
       if (signInError) throw signInError;
-      router.push('/dashboard');
+      router.replace('/dashboard');
     } catch (err: any) {
       setError(err.message || 'Login failed');
     } finally {
