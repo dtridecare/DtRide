@@ -10,7 +10,7 @@ export default function AuthCallback() {
   useEffect(() => {
     const c = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-    c.auth.getSession().finally(() => router.replace('/'));
+    c.auth.getSession().finally(() => router.replace('/dashboard'));
   }, [router]);
   return <p className="text-sm text-slate-500">Signing you in…</p>;
 }
