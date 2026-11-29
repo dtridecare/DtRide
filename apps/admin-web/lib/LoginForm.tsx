@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import { useRouter } from 'next/navigation';
 
 /** Six-box OTP input with auto-advance, backspace nav and paste support. */
 function OtpBoxes({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -56,6 +57,7 @@ const PERKS = [
 
 export default function LoginForm() {
   const [email, setEmail] = useState('');
+  const router = useRouter();
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -84,7 +86,7 @@ export default function LoginForm() {
     const { error } = await c().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
     setBusy(false);
     if (error) setErr(error.message);
-    else window.location.href = '/';
+    else router.replace('/dashboard');
   };
 
   return (
