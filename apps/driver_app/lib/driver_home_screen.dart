@@ -463,22 +463,26 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> with TickerProvider
                 ]),
               ),
             ),
-            // Rides-left pill
+            // Rides-left pill — tap to buy credits
             Positioned(
               right: 14,
               bottom: 16,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                    color: AppColors.ink, borderRadius: BorderRadius.circular(999)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.card_membership_outlined,
-                      size: 14, color: AppColors.accent),
-                  const SizedBox(width: 5),
-                  Text('${_sub?.remaining ?? 0} rides left',
-                      style: const TextStyle(
-                          color: AppColors.accent, fontSize: 12, fontWeight: FontWeight.w500)),
-                ]),
+              child: GestureDetector(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PlansScreen())),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                      color: AppColors.ink, borderRadius: BorderRadius.circular(999)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.card_membership_outlined,
+                        size: 14, color: AppColors.accent),
+                    const SizedBox(width: 5),
+                    Text('${_sub?.remaining ?? 0} rides left',
+                        style: const TextStyle(
+                            color: AppColors.accent, fontSize: 12, fontWeight: FontWeight.w500)),
+                  ]),
+                ),
               ),
             ),
           ]),

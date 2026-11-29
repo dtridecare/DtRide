@@ -236,6 +236,34 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
                 ]),
               ),
               const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Profile'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context)
+                      .push(MaterialPageRoute(
+                          builder: (_) => const RiderProfileScreen()));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.settings_outlined),
+                title: const Text('Settings'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context)
+                      .push(MaterialPageRoute(
+                          builder: (_) => const RiderSettingsScreen()));
+                },
+              ),
+              const Spacer(),
+              ListTile(
+                leading:
+                    const Icon(Icons.logout, color: AppColors.danger),
+                title: const Text('Log out',
+                    style: TextStyle(color: AppColors.danger)),
+                onTap: _logout,
+              ),
             ],
           ),
         ),
