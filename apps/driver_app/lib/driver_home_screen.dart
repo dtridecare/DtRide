@@ -25,7 +25,7 @@ class DriverHomeScreen extends StatefulWidget {
   State<DriverHomeScreen> createState() => _DriverHomeScreenState();
 }
 
-class _DriverHomeScreenState extends State<DriverHomeScreen> {
+class _DriverHomeScreenState extends State<DriverHomeScreen> with TickerProviderStateMixin {
   DriverKyc? _kyc;
   DtProfile? _profile;
   DriverSubscription? _sub;
@@ -34,7 +34,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   String? _error;
   bool _busy = false;
   int _unread = 0;
-  LatLng _me = const LatLng(28.6139, 77.2090);
+  LatLng? _me;
   bool _permsOk = true;
   bool _bgLocOk = true;
   bool _follow = true;
@@ -44,6 +44,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   // Platform announcements
   Map<String, dynamic>? _announcement;
 
+  // Car icon animation state
+  late AnimationController _carAnimationCtl;
+  late Animation<double> _carAnimation;
+
   @override
   void initState() {
     super.initState();
@@ -51,19 +55,34 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     _load();
     _checkPerms();
     _loadAnnouncements();
+    _carAnimationCtl = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1500)
+    )..repeat(reverse: true);
+    _carAnimation = Tween<double>(begin: 0.8, end: 1.2).animate(_carAnimationCtl);
     _posSub = Geolocator.getPositionStream(
       locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high, distanceFilter: 15),
-    ).listen((p) {
+        ).listen((p) {
       if (!mounted) return;
-      setState(() => _me = LatLng(p.latitude, p.longitude));
-      if (_follow) _mapCtl.move(_me, _mapCtl.camera.zoom);
+      final newLoc = LatLng(p.latitude, p.longitude);
+      setState(() => _me = newLoc);
+      if (_follow && _me != null) _mapCtl.move(_me!, _mapCtl.camera.zoom);
     }, onError: (_) {});
+    // Initialize background service for driver tracking
+    startTrackingServiceConfig();
+  }
+
+  Future<void> startTrackingServiceConfig() async {
+    try {
+      await initDriverBackground();
+      await startTrackingService();
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     _posSub?.cancel();
+    _carAnimationCtl.dispose();
     super.dispose();
   }
 
@@ -82,136 +101,18 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         _permsOk = loc;
         _bgLocOk = bg.isGranted || bg.isLimited;
       });
-    } catch (_) {}
-  }
-
-  Future<void> _loadAnnouncements() async {
-    final c = Supabase.instance.client;
-    try {
-      final snap = await c.from('platform_announcements').select()
-          .eq('target_role', 'driver')
-          .or('target_role.eq.both')
-          .expires_at_gte('now')
-          .order('is_pinned', ascending: false).limit(1);
-      if (mounted) {
-        final ann = snap.isNotEmpty ? snap[0] : null;
-        if (ann != null) {
-          setState(() => _announcement = ann);
-        }
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _load() async {
-    final c = Supabase.instance.client;
-    try {
-      final profile = await AuthService(c).currentProfile().catchError((_) => null);
-      final kyc = await KycService(c).getKyc();
-      final sub = await SubscriptionService(c).activeSubscription();
-      final unread = await NotificationService(c).unreadCount().catchError((_) => 0);
-      int trips = 0, earned = 0;
-      try {
-        final dayAgo = DateTime.now().subtract(const Duration(hours: 24)).toIso8601String();
-        final rows = await c.from('rides').select('fare_estimate_rs')
-            .eq('driver_id', c.auth.currentUser!.id)
-            .eq('status', 'completed')
-            .gte('completed_at', dayAgo);
-        for (final r in (rows as List)) {
-          trips++;
-          earned += ((r as Map)['fare_estimate_rs'] ?? 0) as int;
-        }
-      } catch (_) {}
-      if (mounted) {
-        setState(() {
-          _profile = profile;
-          _kyc = kyc;
-          _sub = sub;
-          _unread = unread;
-          _todayTrips = trips;
-          _todayEarned = earned;
-        });
-      }
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
-    }
-  }
-
-  Future<void> _toggle(bool online) async {
-    setState(() { _busy = true; _error = null; });
-    try {
-      await SubscriptionService(Supabase.instance.client).setOnline(online);
-      if (online) {
-        await startTrackingService();
-      } else {
-        await stopTrackingService();
-      }
-      await _load();
-    } catch (e) {
-      setState(() => _error = '$e');
-    } finally {
-      setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _logout() async {
-    await Supabase.instance.client.auth.signOut();
-    if (mounted) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const DriverLoginScreen()),
-        (_) => false);
-    }
-  }
-
-  void _openPermissions() =>
-      Navigator.of(context).push(MaterialPageRoute(
-        builder: (ctx) => DtPermissionsScreen(
-          onDone: () {
-            Navigator.of(ctx).pop();
-            _checkPerms();
-          },
-        ),
-      ));
-
-  // Car icon animation state
-  double _carIconSize = 1.0;
-  late AnimationController _carAnimationCtl;
-  late Animation<double> _carAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    PushService(Supabase.instance.client).init();
-    _load();
-    _checkPerms();
-    _loadAnnouncements();
-    _carAnimationCtl = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1500)
-    )..repeat(reverse: true);
-    _carAnimation = Tween<double>(begin: 0.8, end: 1.2).animate(_carAnimationCtl);
-    _posSub = Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high, distanceFilter: 15),
-    ).listen((p) {
       if (!mounted) return;
-      setState(() => _me = LatLng(p.latitude, p.longitude));
-      if (_follow) _mapCtl.move(_me, _mapCtl.camera.zoom);
-    }, onError: (_) {});
-  }
-
-  @override
-  void dispose() {
-    _posSub?.cancel();
-    _carAnimationCtl.dispose();
-    super.dispose();
+      setState(() => _error = 'Permission check failed: $e');
+    }
   }
 
   Future<void> _loadAnnouncements() async {
     final c = Supabase.instance.client;
     try {
       final snap = await c.from('platform_announcements').select()
-          .eq('target_role', 'driver')
-          .or('target_role.eq.both')
-          .expires_at_gte('now')
+          .or('target_role.eq.driver,target_role.eq.both')
+          .gte('expires_at', 'now')
           .order('is_pinned', ascending: false).limit(1);
       if (mounted) {
         final ann = snap.isNotEmpty ? snap[0] : null;
@@ -417,84 +318,94 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             FlutterMap(
               mapController: _mapCtl,
               options: MapOptions(
-                initialCenter: _me,
+                initialCenter: _me ?? const LatLng(28.6139, 77.2090),
                 initialZoom: 14,
                 interactionOptions:
                     const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
                 onPositionChanged: (pos, hasGesture) {
                   if (hasGesture && _follow) setState(() => _follow = false);
                 },
-                // Satellite mode toggle
-                // Note: OpenStreetMap doesn't natively support satellite tiles without a provider,
-                // but we add a layer selector for future providers. For now, we toggle map style.
-                maxBounds: const LatLngBounds(
-                  LatLng(10.0, 60.0),
-                  LatLng(35.0, 140.0),
+                maxBounds: LatLngBounds(
+                  const LatLng(10.0, 60.0),
+                  const LatLng(35.0, 140.0),
                 ),
               ),
               children: [
-                // Base tile layer - use different URL based on satellite setting
-                _satellite
-                    ? TileLayer(
-                        urlTemplate:
-                            'https://mt0.google.com/vt/lyrs=y&x={x}&y={z}&z={z}&apikey=AIzaSyB2gmelingJGJdzBImuE3tCxX4Qo6xYdl0',
-                        userAgentPackageName: 'com.dtride.driver_app',
-                      )
-                    : TileLayer(
-                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.dtride.driver_app',
-                      ),
+                // Base tile layer - OpenStreetMap (no API key needed)
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.dtride.driver_app',
+                ),
                 // Marker layer with animated car icon and profile pin
                 MarkerLayer(markers: [
                   // Current location profile pin
-                  Marker(
-                    point: _me,
-                    width: 40,
-                    height: 40,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.accent.withValues(alpha: 0.4),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        Icons.person_outlined,
-                        size: 28,
-                        color: AppColors.accent,
+                  if (_me != null)
+                    Marker(
+                      point: _me!,
+                      width: 40,
+                      height: 40,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.accent.withValues(alpha: 0.4),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          Icons.person_outlined,
+                          size: 28,
+                          color: AppColors.accent,
+                        ),
                       ),
                     ),
-                  ),
                   // Driver car icon with smooth animation
-                  Marker(
-                    point: _me,
-                    width: 50 * _carIconSize,
-                    height: 30 * _carIconSize,
-                    child: AnimatedBuilder(
-                      animation: _carAnimation,
-                      builder: (_, __) => Transform.scale(
-                        scale: _carIconSize,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: AppColors.accent,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            Icons.directions_car,
-                            color: Colors.white,
-                            size: 24 * _carIconSize,
+                  if (_me != null)
+                    Marker(
+                      point: _me!,
+                      width: 50 * _carAnimation.value,
+                      height: 30 * _carAnimation.value,
+                      child: AnimatedBuilder(
+                        animation: _carAnimation,
+                        builder: (_, __) => Transform.scale(
+                          scale: _carAnimation.value,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: AppColors.accent,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              Icons.directions_car,
+                              color: Colors.white,
+                              size: 24 * _carAnimation.value,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                 ]),
               ],
+            ),
+            // Hamburger menu toggle
+            Positioned(
+              left: 14,
+              top: 12,
+              child: Builder(
+                builder: (ctx) => GestureDetector(
+                  onTap: () => Scaffold.of(ctx).openDrawer(),
+                  child: Container(
+                    height: 40,
+                    width: 40,
+                    decoration: const BoxDecoration(
+                        color: Colors.white, shape: BoxShape.circle),
+                    child: const Icon(Icons.menu, size: 20),
+                  ),
+                ),
+              ),
             ),
             // Follow mode toggle
             Positioned(
@@ -503,7 +414,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               child: GestureDetector(
                 onTap: () {
                   setState(() => _follow = true);
-                  _mapCtl.move(_me, _mapCtl.camera.zoom);
+                  if (_me != null) _mapCtl.move(_me!, _mapCtl.camera.zoom);
                 },
                 child: Container(
                   height: 40,

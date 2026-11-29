@@ -385,14 +385,65 @@ class _DtPermissionsScreenState extends State<DtPermissionsScreen> {
     if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
     if (p == LocationPermission.deniedForever) {
       await ph.openAppSettings();
+    } else {
+      _refresh();
     }
-    _refresh();
   }
 
   Future<void> _askNotif() async {
     final s = await ph.Permission.notification.request();
     if (s.isPermanentlyDenied) await ph.openAppSettings();
     _refresh();
+  }
+
+  Future<void> _continue() async {
+    final loc = await Geolocator.checkPermission();
+    final notif = await ph.Permission.notification.status;
+    final locOk = loc == LocationPermission.always || loc == LocationPermission.whileInUse;
+    final notifOk = notif.isGranted || notif.isLimited;
+
+    if (locOk && notifOk) {
+      widget.onDone();
+      return;
+    }
+
+    // Not all permissions granted — open system settings so user can enable them
+    await ph.openAppSettings();
+    _refresh();
+    if (!mounted) return;
+
+    final loc2 = await Geolocator.checkPermission();
+    final notif2 = await ph.Permission.notification.status;
+    final locOk2 = loc2 == LocationPermission.always || loc2 == LocationPermission.whileInUse;
+    final notifOk2 = notif2.isGranted || notif2.isLimited;
+
+    if (locOk2 && notifOk2) {
+      widget.onDone();
+      return;
+    }
+
+    // Still missing — ask if user wants to continue with reduced features
+    final shouldContinue = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Continue without full permissions?'),
+        content: const Text(
+            'Location and notifications are needed for nearby rides and live tracking. Continue anyway?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Stay'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (shouldContinue == true && mounted) {
+      widget.onDone();
+    }
   }
 
   @override
@@ -431,7 +482,7 @@ class _DtPermissionsScreenState extends State<DtPermissionsScreen> {
       const Text('You can change these anytime in Settings. The app works with reduced features if you skip.',
           style: TextStyle(fontSize: 12, color: AppColors.muted)),
       const SizedBox(height: 12),
-      DtPrimaryButton(label: 'Continue', accent: true, onPressed: widget.onDone),
+      DtPrimaryButton(label: 'Continue', accent: true, onPressed: _continue),
     ]),
   );
 }
