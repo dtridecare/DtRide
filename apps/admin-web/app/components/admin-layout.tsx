@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { supabaseAdmin } from '../lib/supabase';
 
 interface AdminLayoutProps {
@@ -87,7 +87,13 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             <div className="flex items-center gap-2 pl-4 border-l border-slate-200">
               <div className="h-8 w-8 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white">AD</div>
               <div className="text-sm font-medium text-slate-700">Admin User</div>
-              <button className="ml-2 p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded">
+              <button
+                className="ml-2 p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded"
+                onClick={async () => {
+                  await supabaseAdmin.auth.signOut();
+                  router.replace('/login');
+                }}
+              >
                 <span className="material-symbols-rounded text-sm">logout</span>
               </button>
             </div>
